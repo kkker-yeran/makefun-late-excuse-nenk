@@ -1,57 +1,42 @@
 #!/usr/bin/env python3
-"""Write a one-line excuse for being late to /output/entry.txt."""
+"""Write a one-line late excuse to a file (0644)."""
 
 import argparse
 import os
 import sys
+from pathlib import Path
 
 ENTRY = "Sorry I'm late — I left on time, then remembered I have free will and spent 40 minutes in the driveway deciding who to disappoint. You won."
-DEFAULT_OUTPUT_PATH = "/output/entry.txt"
 
 
-MAX_ENTRY_LENGTH = 200
-
-
-def validate_entry(text):
-    if not text or not text.strip():
+def validate(entry: str) -> str:
+    if not entry or not entry.strip():
         raise ValueError("entry must not be empty")
-    if text != text.strip():
-        raise ValueError("entry must not have leading or trailing whitespace")
-    if len(text) > MAX_ENTRY_LENGTH:
-        raise ValueError(f"entry must be at most {MAX_ENTRY_LENGTH} characters")
-    if "\n" in text or "\r" in text:
+    if "\n" in entry or "\r" in entry:
         raise ValueError("entry must be a single line")
-    if "\t" in text or any(ord(ch) < 32 for ch in text):
-        raise ValueError("entry must not contain tabs or control characters")
-    if "  " in text:
-        raise ValueError("entry must not contain consecutive spaces")
-    return text
+    return entry.strip()
 
 
-def write_entry(path, text):
-    parent = os.path.dirname(os.path.abspath(path))
-    os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.chmod(path, 0o644)
-
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(
-        description="Write a one-line excuse for being late."
-    )
-    parser.add_argument("--output", default=DEFAULT_OUTPUT_PATH)
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Write a one-line late excuse.")
+    parser.add_argument("output_pos", nargs="?", help="output file path")
+    parser.add_argument("-o", "--output", dest="output", help="output file path")
+    parser.add_argument("--entry", default=ENTRY, help="entry text (single line)")
     args = parser.parse_args(argv)
+
+    output = args.output or args.output_pos or "/output/entry.txt"
     try:
-        text = validate_entry(ENTRY)
-        write_entry(args.output, text)
-    except Exception as exc:
-        print(f"error: failed to write entry to {args.output}: {exc}", file=sys.stderr)
-        return 1
-    print(
-        f"wrote 1 line, {len(text.split())} words, {len(text)} characters "
-        f"({len(text.encode('utf-8'))} bytes) to {args.output}"
-    )
+        entry = validate(args.entry)
+    except ValueError as exc:
+        parser.error(str(exc))
+        return 2
+
+    path = Path(output)
+    if path.parent and str(path.parent) not in ("", "."):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(entry + "\n", encoding="utf-8")
+    os.chmod(path, 0o644)
+    print(entry)
     return 0
 
 
